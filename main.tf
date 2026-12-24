@@ -10,12 +10,6 @@ terraform {
   required_version = ">= 1.0"
 }
 
-variable "instance_type" {
-  description = "EC2 instance type for Terraform learning"
-  type        = string
-  default     = "t3.micro"
-}
-
 provider "aws" {
   region  = "ap-southeast-1"
   profile = "terraform"
@@ -46,18 +40,25 @@ data "aws_ami" "ubuntu" {
   }
 }
 
-resource "aws_instance" "terraform_learning" {
-  ami           = data.aws_ami.ubuntu.id
-  instance_type = var.instance_type
+module "ec2" {
+  source = "./modules/ec2"
 
-  tags = {
-    Name        = "terraform-learning-ec2"
-    Environment = "learning"
-    ManagedBy   = "Terraform"
-  }
+  ami_id        = data.aws_ami.ubuntu.id
+  instance_type = var.instance_type
+}
+
+variable "instance_type" {
+  description = "EC2 instance type for Terraform learning"
+  type        = string
+  default     = "t3.micro"
+}
+
+output "ec2_instance_id" {
+  description = "EC2 instance ID"
+  value       = module.ec2.instance_id
 }
 
 output "ec2_instance_type" {
-  description = "The EC2 instance type"
-  value       = aws_instance.terraform_learning.instance_type
+  description = "EC2 instance type"
+  value       = module.ec2.instance_type
 }
