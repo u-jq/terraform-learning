@@ -19,6 +19,11 @@ variable "security_group_id" {
   type        = string
 }
 
+variable "environment" {
+  description = "Environment name"
+  type        = string
+}
+
 resource "aws_instance" "this" {
   ami                    = var.ami_id
   instance_type          = var.instance_type
@@ -27,13 +32,13 @@ resource "aws_instance" "this" {
 
   tags = {
     Name        = "terraform-learning-ec2"
-    Environment = "learning"
+    Environment = var.environment
     ManagedBy   = "Terraform"
   }
 }
 
 output "instance_id" {
-  description = "ID of the EC2 instance"
+  description = "EC2 instance ID"
   value       = aws_instance.this.id
 }
 

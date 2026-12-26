@@ -1,4 +1,14 @@
 
+locals {
+  name_prefix = "terraform-learning"
+
+  common_tags = {
+    Project     = local.name_prefix
+    Environment = var.environment
+    ManagedBy   = "Terraform"
+  }
+}
+
 variable "environment" {
   description = "Environment name"
   type        = string
@@ -29,11 +39,9 @@ resource "aws_vpc" "this" {
   enable_dns_support   = true
   enable_dns_hostnames = true
 
-  tags = {
-    Name        = "terraform-learning-vpc-${var.environment}"
-    Environment = var.environment
-    ManagedBy   = "Terraform"
-  }
+  tags = merge(local.common_tags, {
+    Name = "${local.name_prefix}-vpc-${var.environment}"
+  })
 }
 
 resource "aws_subnet" "public" {
@@ -42,11 +50,9 @@ resource "aws_subnet" "public" {
   availability_zone       = var.availability_zone
   map_public_ip_on_launch = true
 
-  tags = {
-    Name        = "terraform-learning-public-subnet-${var.environment}"
-    Environment = var.environment
-    ManagedBy   = "Terraform"
-  }
+  tags = merge(local.common_tags, {
+    Name = "${local.name_prefix}-public-subnet-${var.environment}"
+  })
 }
 
 resource "aws_subnet" "private" {
@@ -55,31 +61,25 @@ resource "aws_subnet" "private" {
   availability_zone       = var.availability_zone
   map_public_ip_on_launch = false
 
-  tags = {
-    Name        = "terraform-learning-private-subnet-${var.environment}"
-    Environment = var.environment
-    ManagedBy   = "Terraform"
-  }
+  tags = merge(local.common_tags, {
+    Name = "${local.name_prefix}-private-subnet-${var.environment}"
+  })
 }
 
 resource "aws_internet_gateway" "this" {
   vpc_id = aws_vpc.this.id
 
-  tags = {
-    Name        = "terraform-learning-igw-${var.environment}"
-    Environment = var.environment
-    ManagedBy   = "Terraform"
-  }
+  tags = merge(local.common_tags, {
+    Name = "${local.name_prefix}-igw-${var.environment}"
+  })
 }
 
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.this.id
 
-  tags = {
-    Name        = "terraform-learning-public-rt-${var.environment}"
-    Environment = var.environment
-    ManagedBy   = "Terraform"
-  }
+  tags = merge(local.common_tags, {
+    Name = "${local.name_prefix}-public-rt-${var.environment}"
+  })
 }
 
 resource "aws_route" "public_internet" {
@@ -96,11 +96,9 @@ resource "aws_route_table_association" "public" {
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.this.id
 
-  tags = {
-    Name        = "terraform-learning-private-rt-${var.environment}"
-    Environment = var.environment
-    ManagedBy   = "Terraform"
-  }
+  tags = merge(local.common_tags, {
+    Name = "${local.name_prefix}-private-rt-${var.environment}"
+  })
 }
 
 resource "aws_route_table_association" "private" {
@@ -109,15 +107,13 @@ resource "aws_route_table_association" "private" {
 }
 
 resource "aws_security_group" "web" {
-  name        = "terraform-learning-web-sg-${var.environment}"
+  name        = "${local.name_prefix}-web-sg-${var.environment}"
   description = "Allow HTTP and HTTPS web traffic"
   vpc_id      = aws_vpc.this.id
 
-  tags = {
-    Name        = "terraform-learning-web-sg-${var.environment}"
-    Environment = var.environment
-    ManagedBy   = "Terraform"
-  }
+  tags = merge(local.common_tags, {
+    Name = "${local.name_prefix}-web-sg-${var.environment}"
+  })
 }
 
 resource "aws_vpc_security_group_ingress_rule" "http" {
