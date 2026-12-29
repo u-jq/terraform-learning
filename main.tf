@@ -1,5 +1,14 @@
 
 terraform {
+  backend "s3" {
+    bucket       = "terraform-learning-state-425989920225-ap-southeast-1"
+    key          = "terraform-learning/terraform.tfstate"
+    region       = "ap-southeast-1"
+    profile      = "terraform-deploy"
+    encrypt      = true
+    use_lockfile = true
+  }
+
   required_providers {
     aws = {
       source  = "hashicorp/aws"

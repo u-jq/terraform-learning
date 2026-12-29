@@ -23,3 +23,9 @@ override.tf
 override.tf.json
 *_override.tf
 *_override.tf.json
+
+# Terraform CLI crash dumps
+*.backup
+
+# Local learning backups
+*.lesson*-backup
