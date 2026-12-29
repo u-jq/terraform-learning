@@ -7,6 +7,19 @@ locals {
     Environment = var.environment
     ManagedBy   = "Terraform"
   }
+
+  # Lesson 17: Dynamic security group ingress rules
+  ingress_rules = {
+    http = {
+      description = "Allow HTTP"
+      port        = 80
+    }
+
+    https = {
+      description = "Allow HTTPS"
+      port        = 443
+    }
+  }
 }
 
 variable "environment" {
@@ -111,27 +124,22 @@ resource "aws_security_group" "web" {
   description = "Allow HTTP and HTTPS web traffic"
   vpc_id      = aws_vpc.this.id
 
+  # Generate one ingress block for each rule in local.ingress_rules
+  dynamic "ingress" {
+    for_each = local.ingress_rules
+
+    content {
+      description = ingress.value.description
+      from_port   = ingress.value.port
+      to_port     = ingress.value.port
+      protocol    = "tcp"
+      cidr_blocks = ["0.0.0.0/0"]
+    }
+  }
+
   tags = merge(local.common_tags, {
     Name = "${local.name_prefix}-web-sg-${var.environment}"
   })
-}
-
-resource "aws_vpc_security_group_ingress_rule" "http" {
-  security_group_id = aws_security_group.web.id
-  description       = "Allow HTTP"
-  ip_protocol       = "tcp"
-  from_port         = 80
-  to_port           = 80
-  cidr_ipv4         = "0.0.0.0/0"
-}
-
-resource "aws_vpc_security_group_ingress_rule" "https" {
-  security_group_id = aws_security_group.web.id
-  description       = "Allow HTTPS"
-  ip_protocol       = "tcp"
-  from_port         = 443
-  to_port           = 443
-  cidr_ipv4         = "0.0.0.0/0"
 }
 
 resource "aws_vpc_security_group_egress_rule" "all" {
