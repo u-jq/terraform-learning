@@ -29,3 +29,6 @@ override.tf.json
 
 # Local learning backups
 *.lesson*-backup
+
+# Local Terraform backend configuration
+backend-local.hcl
