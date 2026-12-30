@@ -84,7 +84,7 @@ module "ec2" {
   instance_type     = var.instance_type
   subnet_id         = module.network.public_subnet_id
   security_group_id = module.network.security_group_id
-  environment       = terraform.workspace
+  environment       = var.environment
 }
 
 # --------------------------------------------------
@@ -94,7 +94,7 @@ module "ec2" {
 module "network" {
   source = "./modules/network"
 
-  environment         = terraform.workspace
+  environment         = var.environment
   vpc_cidr            = "10.0.0.0/16"
   public_subnet_cidr  = "10.0.1.0/24"
   private_subnet_cidr = "10.0.2.0/24"
@@ -120,6 +120,17 @@ variable "instance_type" {
   }
 }
 
+variable "environment" {
+  description = "Deployment environment"
+  type        = string
+  default     = "dev"
+
+  validation {
+    condition     = contains(["dev", "prod"], var.environment)
+    error_message = "Environment must be dev or prod."
+  }
+}
+
 # --------------------------------------------------
 # Terraform locals
 # --------------------------------------------------
@@ -127,22 +138,22 @@ variable "instance_type" {
 locals {
   deployment_summary = {
     project     = "terraform-learning"
-    environment = terraform.workspace
+    environment = var.environment
     region      = "ap-southeast-1"
     instance    = var.instance_type
   }
 
-  environment_upper  = upper(terraform.workspace)
-  environment_lower  = lower(terraform.workspace)
-  environment_length = length(terraform.workspace)
+  environment_upper  = upper(var.environment)
+  environment_lower  = lower(var.environment)
+  environment_length = length(var.environment)
 
   resource_name = join("-", [
     "terraform-learning",
-    terraform.workspace,
+    var.environment,
     "ec2"
   ])
 
-  instance_size_label = terraform.workspace == "prod" ? "Production Size" : "Development Size"
+  instance_size_label = var.environment == "prod" ? "Production Size" : "Development Size"
 }
 
 # --------------------------------------------------

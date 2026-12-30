@@ -1,6 +1,5 @@
-
 variable "ami_id" {
-  description = "Ubuntu AMI ID for the EC2 instance"
+  description = "AMI ID for the EC2 instance"
   type        = string
 }
 
@@ -10,17 +9,17 @@ variable "instance_type" {
 }
 
 variable "subnet_id" {
-  description = "Subnet ID where the EC2 instance will launch"
+  description = "Subnet ID where the EC2 instance will be launched"
   type        = string
 }
 
 variable "security_group_id" {
-  description = "Security Group ID for the EC2 instance"
+  description = "Security group ID attached to the EC2 instance"
   type        = string
 }
 
 variable "environment" {
-  description = "Environment name"
+  description = "Deployment environment"
   type        = string
 }
 
@@ -31,18 +30,18 @@ resource "aws_instance" "this" {
   vpc_security_group_ids = [var.security_group_id]
 
   tags = {
-    Name        = "terraform-learning-ec2"
+    Name        = "terraform-learning-${var.environment}"
     Environment = var.environment
     ManagedBy   = "Terraform"
   }
 }
 
 output "instance_id" {
-  description = "EC2 instance ID"
+  description = "ID of the EC2 instance"
   value       = aws_instance.this.id
 }
 
 output "instance_type" {
-  description = "EC2 instance type"
+  description = "Instance type of the EC2 instance"
   value       = aws_instance.this.instance_type
 }
