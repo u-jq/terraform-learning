@@ -59,6 +59,11 @@ terraform-learning/
 ├── .terraform.lock.hcl
 ├── main.tf
 └── README.md
+
+Local backend configuration files (excluded from Git):
+├── backend-local.hcl
+├── backend-dev.hcl
+└── backend-prod.hcl
 ```
 
 ## Environment Configuration
@@ -85,8 +90,16 @@ The backend configuration includes:
 - S3 bucket versioning.
 - S3-native state locking using `use_lockfile = true`.
 - IAM-controlled access to state files.
+- Separate state keys for development and production.
 
-Local backend configuration files are excluded from Git to avoid committing machine-specific settings and credentials.
+The local backend configuration files are excluded from Git to avoid committing machine-specific settings.
+
+The development and production backend configurations use the following state keys:
+
+| Environment | S3 state key |
+|---|---|
+| Development | `terraform-learning/dev/terraform.tfstate` |
+| Production | `terraform-learning/prod/terraform.tfstate` |
 
 ## Security Implementations
 
@@ -100,6 +113,13 @@ Security measures implemented in the Terraform configuration include:
 - Restricted inbound security group rules for HTTP and HTTPS.
 - Remote state encryption and access controls.
 - GitHub OIDC authentication instead of storing long-lived AWS access keys in GitHub Secrets.
+
+## Networking Design and Limitations
+
+- The public subnet has internet routing through an Internet Gateway.
+- The private subnet is configured separately for future private workloads.
+- A NAT Gateway is not included, avoiding additional ongoing AWS costs.
+- Private subnet resources therefore do not have general outbound internet access through a NAT Gateway.
 
 ## GitHub Actions and AWS OIDC
 
@@ -128,7 +148,7 @@ The AWS authentication and remote state verification jobs run on pushes to the `
 
 ### Prerequisites
 
-- Terraform CLI (version 1.0 or later).
+- Terraform CLI (version 1.10 or later).
 - AWS CLI.
 - An AWS account.
 - AWS IAM permissions for the required Terraform operations.
@@ -136,20 +156,43 @@ The AWS authentication and remote state verification jobs run on pushes to the `
 
 ### Authenticate with AWS
 
-For local development using AWS IAM Identity Center:
+For local development using AWS IAM Identity Center, log in with both AWS profiles:
 
 ```powershell
 aws sso login --profile terraform
+aws sso login --profile terraform-deploy
 $env:AWS_PROFILE = "terraform"
 ```
 
+The `terraform` profile is used by the AWS provider. The `terraform-deploy` profile is used by the S3 backend configuration files.
+
 ### Initialise Terraform
 
-Configure the appropriate S3 backend settings for your environment before initialisation.
+The project uses separate S3 state files for development and production.
+
+The following backend configuration files are stored locally in the project root and excluded from Git:
+
+- `backend-local.hcl`
+- `backend-dev.hcl`
+- `backend-prod.hcl`
+
+The development and production backend files specify the S3 bucket, region, state key, encryption, state locking, and AWS profile.
+
+**Development:**
 
 ```powershell
-terraform init
+terraform init -reconfigure -backend-config="backend-dev.hcl"
 ```
+
+**Production:**
+
+```powershell
+terraform init -reconfigure -backend-config="backend-prod.hcl"
+```
+
+Use only the backend configuration for the environment you intend to work with.
+
+The `-reconfigure` option selects the specified backend configuration without automatically migrating state from the previously configured backend.
 
 ### Validate Configuration
 
@@ -160,15 +203,21 @@ terraform validate
 
 ### Review Development Plan
 
+Initialise the development backend first, then run:
+
 ```powershell
 terraform plan -var-file="environments/dev.tfvars"
 ```
 
 ### Review Production Plan
 
+Initialise the production backend first, then run:
+
 ```powershell
 terraform plan -var-file="environments/prod.tfvars"
 ```
+
+Always ensure that the selected backend and variable file refer to the same environment.
 
 Review the execution plan before considering any deployment.
 
