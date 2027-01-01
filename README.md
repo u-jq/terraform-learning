@@ -1,29 +1,72 @@
 # Terraform AWS Infrastructure Project
 
-A hands-on Infrastructure as Code (IaC) project using Terraform to provision and manage AWS infrastructure. The project demonstrates reusable Terraform modules, environment-specific configurations, secure remote state management, IAM integration, and GitHub Actions CI/CD with AWS OIDC authentication.
+A hands-on Infrastructure as Code (IaC) project using Terraform to provision and manage AWS infrastructure. This project demonstrates reusable Terraform modules, environment-specific configurations, secure remote state management, IAM integration, infrastructure security and GitHub Actions CI/CD with AWS OIDC authentication.
 
 ## Project Overview
 
 This project provisions a foundational AWS environment using Terraform, with separate development and production configurations.
 
-**Current status:** Terraform configuration validated successfully. Both development and production execution plans completed with no errors. Infrastructure has not yet been deployed using `terraform apply`.
+**Current status:** Terraform configuration validated successfully. Both development and production execution plans completed without errors. Infrastructure has not yet been deployed using `terraform apply`.
 
 ## Architecture
 
-The planned infrastructure includes:
+The following diagram illustrates the planned AWS infrastructure and CI/CD workflow.
 
-- **Amazon VPC** – Custom virtual private cloud.
-- **Public subnet** – Hosts the EC2 instance.
-- **Private subnet** – Separate network segment for future private workloads.
-- **Internet Gateway** – Provides internet routing for the public subnet.
-- **Route tables** – Separate public and private routing configurations.
-- **Security Group** – Allows inbound HTTP (80) and HTTPS (443) traffic.
-- **Amazon EC2** – Ubuntu 24.04 instance.
-- **AWS IAM Role** – Provides EC2 with permissions for Systems Manager.
-- **EC2 Instance Profile** – Associates the IAM role with the instance.
-- **AWS Systems Manager** – Enables managed instance access without SSH.
-- **Encrypted EBS** – Enables root volume encryption.
-- **IMDSv2** – Requires token-based instance metadata access.
+```mermaid
+flowchart TB
+    Internet((Internet))
+
+    subgraph AWS["AWS Account - ap-southeast-1"]
+        subgraph VPC["VPC - 10.0.0.0/16"]
+            IGW["Internet Gateway"]
+
+            subgraph Public["Public Subnet - 10.0.1.0/24"]
+                RT["Public Route Table"]
+                SG["Web Security Group"]
+                EC2["Ubuntu 24.04 EC2"]
+                IAM["EC2 IAM Role"]
+                SSM["AWS Systems Manager"]
+            end
+
+            subgraph Private["Private Subnet - 10.0.2.0/24"]
+                PRT["Private Route Table"]
+                Future["Reserved for future workloads"]
+            end
+        end
+
+        S3[("Amazon S3 - Terraform State")]
+    end
+
+    GitHub["GitHub Actions"]
+    OIDC["AWS OIDC Authentication"]
+
+    Internet <--> IGW
+    IGW --> RT
+    RT --> SG
+    SG --> EC2
+    EC2 --> IAM
+    IAM --> SSM
+
+    PRT --- Future
+
+    GitHub --> OIDC
+    OIDC --> S3
+```
+
+### Infrastructure Components
+
+- **Amazon VPC:** Custom virtual private cloud using `10.0.0.0/16`.
+- **Public subnet:** Hosts the EC2 instance.
+- **Private subnet:** Separate network segment reserved for future private workloads.
+- **Internet Gateway:** Provides internet routing for the public subnet.
+- **Route tables:** Separate public and private routing configurations.
+- **Security Group:** Allows inbound HTTP (80) and HTTPS (443) traffic.
+- **Amazon EC2:** Ubuntu 24.04 instance.
+- **AWS IAM Role:** Provides EC2 with permissions for Systems Manager.
+- **EC2 Instance Profile:** Associates the IAM role with the instance.
+- **AWS Systems Manager:** Enables managed instance access without SSH.
+- **Encrypted EBS:** Enables root volume encryption.
+- **IMDSv2:** Requires token-based instance metadata access.
 
 ## Technology Stack
 
@@ -59,12 +102,13 @@ terraform-learning/
 ├── .terraform.lock.hcl
 ├── main.tf
 └── README.md
-
-Local backend configuration files (excluded from Git):
-├── backend-local.hcl
-├── backend-dev.hcl
-└── backend-prod.hcl
 ```
+
+Local backend configuration files are excluded from Git:
+
+- `backend-local.hcl`
+- `backend-dev.hcl`
+- `backend-prod.hcl`
 
 ## Environment Configuration
 
@@ -77,7 +121,7 @@ The project uses separate variable files for development and production.
 | IAM role | Environment-specific | Environment-specific |
 | Instance profile | Environment-specific | Environment-specific |
 
-Terraform input validation restricts the supported environments to `dev` and `prod`, and the supported EC2 instance types to `t3.micro`, `t3.small`, and `t3.medium`.
+Terraform input validation restricts supported environments to `dev` and `prod`, and supported EC2 instance types to `t3.micro`, `t3.small`, and `t3.medium`.
 
 ## Remote State Management
 
@@ -92,8 +136,6 @@ The backend configuration includes:
 - IAM-controlled access to state files.
 - Separate state keys for development and production.
 
-The local backend configuration files are excluded from Git to avoid committing machine-specific settings.
-
 The development and production backend configurations use the following state keys:
 
 | Environment | S3 state key |
@@ -101,11 +143,12 @@ The development and production backend configurations use the following state ke
 | Development | `terraform-learning/dev/terraform.tfstate` |
 | Production | `terraform-learning/prod/terraform.tfstate` |
 
+Local backend configuration files are excluded from Git to avoid committing machine-specific settings.
+
 ## Security Implementations
 
 Security measures implemented in the Terraform configuration include:
 
-- Least-privilege IAM permissions for deployment activities.
 - EC2 IAM role integration with `AmazonSSMManagedInstanceCore`.
 - Systems Manager access instead of opening SSH access.
 - IMDSv2 enforced on EC2 instances.
@@ -113,13 +156,42 @@ Security measures implemented in the Terraform configuration include:
 - Restricted inbound security group rules for HTTP and HTTPS.
 - Remote state encryption and access controls.
 - GitHub OIDC authentication instead of storing long-lived AWS access keys in GitHub Secrets.
+- Separate IAM roles for infrastructure deployment and EC2 instance management.
 
-## Networking Design and Limitations
+## Networking Design and Cost Considerations
 
-- The public subnet has internet routing through an Internet Gateway.
-- The private subnet is configured separately for future private workloads.
-- A NAT Gateway is not included, avoiding additional ongoing AWS costs.
-- Private subnet resources therefore do not have general outbound internet access through a NAT Gateway.
+The networking architecture was designed to demonstrate AWS VPC fundamentals while avoiding unnecessary recurring costs in a learning environment.
+
+### Implemented
+
+- A custom VPC with a public and private subnet.
+- An Internet Gateway for public subnet internet routing.
+- Separate route tables for public and private subnets.
+- A security group allowing HTTP and HTTPS inbound traffic.
+- Outbound traffic permitted by the web security group's egress rule.
+
+### Intentionally Excluded
+
+- **NAT Gateway:** Not provisioned because NAT Gateways incur ongoing hourly and data processing charges.
+- **Private subnet outbound internet access:** The private subnet has no NAT Gateway or alternative general internet egress route.
+- **SSH access:** Port 22 is not opened. Systems Manager is used as the intended instance management approach instead.
+
+The private subnet is currently reserved for future workloads. It demonstrates network segmentation without introducing additional infrastructure costs before it is needed.
+
+## Design Decisions
+
+| Design decision | Reason |
+|---|---|
+| Terraform modules | Improve reusability and organisation |
+| Separate dev/prod state | Reduce the risk of mixing environment state |
+| S3 remote backend | Centralise and persist Terraform state |
+| S3-native locking | Prevent concurrent state operations |
+| GitHub OIDC | Avoid long-lived AWS credentials in GitHub Secrets |
+| Systems Manager instead of SSH | Avoid exposing SSH access |
+| IMDSv2 | Require token-based instance metadata access |
+| Encrypted EBS | Protect stored instance data |
+| No NAT Gateway | Avoid unnecessary recurring costs |
+| No infrastructure deployment yet | Keep the learning environment cost-conscious |
 
 ## GitHub Actions and AWS OIDC
 
@@ -127,22 +199,27 @@ The GitHub Actions workflow automates Terraform checks and AWS authentication.
 
 It contains three jobs:
 
-1. **Terraform Format and Validate**
-   - Checks Terraform formatting.
-   - Initialises Terraform without accessing the remote backend.
-   - Validates the configuration.
+### 1. Terraform Format and Validate
 
-2. **AWS OIDC Authentication**
-   - Authenticates GitHub Actions with AWS using OpenID Connect.
-   - Assumes a designated AWS IAM role.
-   - Verifies the authenticated AWS identity using STS.
+- Checks Terraform formatting.
+- Initialises Terraform without accessing the remote backend.
+- Validates the configuration.
 
-3. **Terraform Remote State Access**
-   - Authenticates with AWS using OIDC.
-   - Initialises the remote S3 backend.
-   - Verifies remote state access using `terraform state list`.
+### 2. AWS OIDC Authentication
 
-The AWS authentication and remote state verification jobs run on pushes to the `main` branch.
+- Authenticates GitHub Actions with AWS using OpenID Connect.
+- Assumes a designated AWS IAM role.
+- Verifies the authenticated AWS identity using STS.
+
+### 3. Terraform Remote State Access
+
+- Authenticates with AWS using OIDC.
+- Initialises the remote S3 backend.
+- Verifies remote state access using `terraform state list`.
+
+The workflow runs formatting and validation on pushes and pull requests targeting `main`. AWS authentication and remote state verification run only on pushes to `main`.
+
+The GitHub OIDC role is restricted to the intended repository and main branch, with permissions limited to the Terraform state bucket and objects.
 
 ## Running the Project
 
@@ -156,7 +233,7 @@ The AWS authentication and remote state verification jobs run on pushes to the `
 
 ### Authenticate with AWS
 
-For local development using AWS IAM Identity Center, log in with both AWS profiles:
+For local development using AWS IAM Identity Center:
 
 ```powershell
 aws sso login --profile terraform
@@ -175,8 +252,6 @@ The following backend configuration files are stored locally in the project root
 - `backend-local.hcl`
 - `backend-dev.hcl`
 - `backend-prod.hcl`
-
-The development and production backend files specify the S3 bucket, region, state key, encryption, state locking, and AWS profile.
 
 **Development:**
 
@@ -239,6 +314,7 @@ Through this project, I gained practical experience with:
 - Git and GitHub version control.
 - GitHub Actions automation.
 - AWS OIDC authentication and temporary credentials.
+- Infrastructure design trade-offs and cost considerations.
 
 ## Project Status
 
@@ -251,6 +327,7 @@ Through this project, I gained practical experience with:
 - [x] GitHub Actions CI workflow.
 - [x] AWS OIDC authentication.
 - [x] Successful development and production plans.
+- [x] Networking design and cost considerations documented.
 
 Infrastructure deployment is intentionally not included in the current project completion status.
 
